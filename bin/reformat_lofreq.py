@@ -31,6 +31,8 @@ import argparse
 import pandas as pd
 
 header_formats = """##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allelic depths for the ref and alt alleles in the order listed">
+##FORMAT=<ID=ADF,Number=R,Type=Integer,Description="Forward-strand allelic depths in ref and alt order">
+##FORMAT=<ID=ADR,Number=R,Type=Integer,Description="Reverse-strand allelic depths in ref and alt order">
 ##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Approximate read depth (reads with MQ=255 or with bad mates are filtered)">
 ##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype Quality">
 ##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
@@ -72,17 +74,20 @@ if __name__ == '__main__':
     vcf, header, not_empty = read_vcf(args['lofreq_vcf_file'])
     header = '\n'.join([i for i in header.split('\n') if 'lofreq' not in i])
     if not_empty:
-        vcf['FORMAT'] = 'GT:AD:DP:GQ:PL'
+        vcf['FORMAT'] = 'GT:AD:DP:GQ:PL:ADF:ADR'
 
         for idx, row in vcf.iterrows():
             info = [ast.literal_eval(i.split('=')[1]) for i in row['INFO'].split(';')[:4]]
-            ref_dp = sum(info[3][:2])
-            alt_dp = sum(info[3][2:])
+            ref_fwd, ref_rev, alt_fwd, alt_rev = info[3]
+            ref_dp = ref_fwd + ref_rev
+            alt_dp = alt_fwd + alt_rev
             GT = 1
             AD = '{},{}'.format(ref_dp, alt_dp)
             DP = sum(info[3])
             GQ = 99
             PL = '1800,0'
-            vcf.loc[idx, args['lofreq_sample_name']] = '{}:{}:{}:{}:{}'.format(GT,AD,DP,GQ,PL)
+            ADF = f'{ref_fwd},{alt_fwd}'
+            ADR = f'{ref_rev},{alt_rev}'
+            vcf.loc[idx, args['lofreq_sample_name']] = f'{GT}:{AD}:{DP}:{GQ}:{PL}:{ADF}:{ADR}'
 
     write_vcf(args['outfile'], vcf, header)
