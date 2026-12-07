@@ -99,12 +99,12 @@ def create_resistance_df(sample_res, method):
         # Add all the DR variants with classification and overwrite later if necessary
         for drug in var['gene_associated_drugs']:
             drug_name = drug.lower().replace(' ', '_')
-            pt_df.loc[(drug_name, var_repr), ('Resistance interpretation', 'Source', 'Source notation', 'Type', 'Frequency', 'Literature')] = [unknown_positions, 'non-Catalogue', '', var['type'], '{:.0%}'.format(var['freq']), 'Manually curated']
+            pt_df.loc[(drug_name, var_repr), ('Resistance interpretation', 'Source', 'Source notation', 'Type', 'Frequency', 'Literature')] = [unknown_positions, 'non-Catalogue', '', var['type'], '{:.0%}'.format(var['freq']), '']
 
         # Overwrite the variant classification for drugs which have a WHO classification last as to overrule all other classifications
         for drug in var['drugs']:
             drug_name = drug['drug'].lower().replace(' ', '_')
-            pt_df.loc[(drug_name, var_repr), ('Resistance interpretation', 'Source', 'Source notation', 'Type', 'Frequency', 'Literature')] = [map_confidence_who[drug['confidence']], 'Catalogue', drug['original_mutation'], var['type'], '{:.0%}'.format(var['freq']), drug['source']]
+            pt_df.loc[(drug_name, var_repr), ('Resistance interpretation', 'Source', 'Source notation', 'Type', 'Frequency', 'Literature')] = [map_confidence_who[drug['confidence']], 'Catalogue', drug.get('original_mutation', ''), var['type'], '{:.0%}'.format(var['freq']), drug['source']]
 
     # Other variants from MAGMA analysis.
     for var in sample_res['other_variants']:
@@ -114,14 +114,21 @@ def create_resistance_df(sample_res, method):
         # Add all the other variants wi classification and overwrite later if necessary
         for drug in var['gene_associated_drugs']:
             drug_name = drug.lower().replace(' ', '_')
-            pt_df.loc[(drug_name, var_repr), ('Resistance interpretation', 'Source', 'Source notation', 'Type', 'Frequency', 'Literature')] = [unknown_positions, 'non-Catalogue', '', var['type'], '{:.0%}'.format(var['freq']), 'Manually curated']
+            pt_df.loc[(drug_name, var_repr), ('Resistance interpretation', 'Source', 'Source notation', 'Type', 'Frequency', 'Literature')] = [unknown_positions, 'non-Catalogue', '', var['type'], '{:.0%}'.format(var['freq']), '']
 
         # Overwrite the variant classification for drugs which have a WHO classification last as to overrule all other classifications
         if 'annotation' in var:
             for annotation in var['annotation']:
-                pt_df.loc[(annotation['drug'].lower().replace(' ', '_'), var_repr), ('Resistance interpretation', 'Source', 'Source notation', 'Type', 'Frequency', 'Literature')] = [map_confidence_who[annotation['confidence']], 'Catalogue', annotation['original_mutation'], var['type'], '{:.0%}'.format(var['freq']), annotation['source']]
+                comment = annotation.get('comment')
+                non_catalogue = comment == 'Not found in WHO catalogue' and not annotation.get('source')
+                source = 'non-Catalogue' if non_catalogue else 'Catalogue'
+                literature = comment if non_catalogue else annotation['source']
+                pt_df.loc[(annotation['drug'].lower().replace(' ', '_'), var_repr), ('Resistance interpretation', 'Source', 'Source notation', 'Type', 'Frequency', 'Literature')] = [map_confidence_who[annotation['confidence']], source, annotation.get('original_mutation', ''), var['type'], '{:.0%}'.format(var['freq']), literature]
 
     pt_df['Method'] = method
+
+    # Keep rifapentine in native TBProfiler output only.
+    pt_df = pt_df.loc[pt_df.index.get_level_values('Drug') != 'rifapentine']
     return pt_df
 
 
